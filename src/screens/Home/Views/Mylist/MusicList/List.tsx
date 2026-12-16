@@ -1,3 +1,5 @@
+import { LIST_IDS } from '@/config/constant'
+import { RECENT_QUEUE } from '@/core/player/recentPlayback'
 import { playList } from '@/core/player/player'
 import { useMemo, useRef, useState, useEffect, forwardRef, useImperativeHandle } from 'react'
 import { Pressable, View, FlatList, type NativeScrollEvent, type NativeSyntheticEvent, type FlatListProps } from 'react-native'
@@ -150,7 +152,7 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
     const handleJumpPosition = () => {
       requestAnimationFrame(() => {
         const listId = playerState.playMusicInfo.listId
-        if (!listId) return
+        if (!listId || (listId === LIST_IDS.TEMP && listState.tempListMeta.id === RECENT_QUEUE)) return
         if (listId != listState.activeListId) {
           setActiveList(listId)
           if (currentListIdRef.current != listId) waitJumpListPositionRef.current = true

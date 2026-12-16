@@ -37,17 +37,21 @@ export const recordRecentMusic = async(music: LX.Music.MusicInfo) => {
   await persist(entries)
 }
 
-export const clearRecentHistory = async() => {
+const removeEntries = async(id?: string) => {
   await loadRecentHistory()
   const previous = entries
-  const cleared: RecentEntry[] = []
-  entries = cleared
+  const next = id == null ? [] : previous.filter(entry => entry.musicInfo.id !== id)
+  if (previous.length === next.length) return
+  entries = next
   emit()
-  try { await persist(cleared) } catch (error) {
-    if (entries === cleared) { entries = previous; emit() }
+  try { await persist(next) } catch (error) {
+    if (entries === next) { entries = previous; emit() }
     throw error
   }
 }
+
+export const clearRecentHistory = async() => removeEntries()
+export const removeRecentMusic = async(id: string) => removeEntries(id)
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener)

@@ -6,6 +6,15 @@ Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Commit convention is based on [Conventional Commits](http://conventionalcommits.org).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [1.10.19](https://github.com/Jw-23/lx-music-mobile/compare/v1.10.18...v1.10.19) - 2026-12-17
+
+### 最近播放
+
+- 手机和 TV 版从「最近播放」点歌时，会按点选时的列表建立播放队列，不再把歌曲自动加入「试听列表」。单曲点播沿用当前播放模式，点「播放全部」会切换到列表循环。
+- 支持按歌名、歌手或专辑搜索。搜索后点歌或播放全部，队列只包含匹配的歌曲。
+- 显示每首歌的播放时间。重听时列表保持原位，重新打开「最近播放」后，最新听过的歌会排在前面。
+- 在「编辑」中可单独移除记录，也可在未筛选时清空全部历史。移除历史记录不会删除歌单里的歌曲，也不会打断当前队列。
+
 ## [1.10.18](https://github.com/Jw-23/lx-music-mobile/compare/v1.10.17...v1.10.18) - 2026-12-16
 
 ### 电视模式

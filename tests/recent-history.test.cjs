@@ -121,3 +121,55 @@ test('failed clear restores the visible history, and a subsequent write can succ
   await history.recordRecentMusic(music('b'))
   assert.deepEqual(ids(history.disk()), ['b', 'a'])
 })
+
+test('removing one listening record preserves the others and replay can add it again', async() => {
+  const history = service()
+  for (const id of ['a', 'b', 'c']) await history.recordRecentMusic(music(id))
+  await history.removeRecentMusic('b')
+  await history.removeRecentMusic('missing')
+  assert.deepEqual(ids(history.useRecentHistory()), ['c', 'a'])
+  assert.deepEqual(ids(history.disk()), ['c', 'a'])
+  await history.recordRecentMusic(music('b'))
+  assert.deepEqual(ids(history.useRecentHistory()), ['b', 'c', 'a'])
+})
+
+test('failed deletion restores the original record and timestamp', async() => {
+  const history = service([{ musicInfo: music('a'), playedAt: 123 }], async() => { throw Error('save failed') })
+  await assert.rejects(history.removeRecentMusic('a'), /save failed/)
+  assert.equal(history.useRecentHistory()[0].playedAt, 123)
+})
+
+test('filtering recent songs matches title, artist and album without changing their order', () => {
+  const entries = ['z', 'y', 'x'].map(id => ({ musicInfo: music(id), playedAt: 123 }))
+  entries[0].musicInfo.singer = 'Alice'
+  entries[2].musicInfo.meta.albumName = 'Alice Live'
+  assert.deepEqual(ids(model.filterRecentEntries(entries, '  ALIce ')), ['z', 'x'])
+  assert.deepEqual(ids(model.filterRecentEntries(entries, 'track y')), ['y'])
+  assert.deepEqual(ids(model.filterRecentEntries(entries, '  ')), ['z', 'y', 'x'])
+})
+
+test('history time labels use local calendar days across midnight and year boundaries', () => {
+  const now = new Date(2026, 0, 1, 0, 2)
+  assert.equal(model.recentTime(+now, now).day, 'library_recent_today')
+  assert.equal(model.recentTime(+now, now).time, '00:02')
+  assert.equal(model.recentTime(+new Date(2025, 11, 31, 23, 59), now).day, 'library_recent_yesterday')
+  assert.equal(model.recentTime(+new Date(2025, 11, 30, 12, 31), now).time, '2025/12/30 12:31')
+})
+
+test('a late history tap cannot override the new choice or start a missing track', async() => {
+  let release
+  const played = []
+  const recent = loadModule('src/core/player/recentPlayback.ts', {
+    '@/config/constant': { LIST_IDS: { TEMP: 'temp' } },
+    '@/core/list': { setTempList: async() => { if (!release) await new Promise(resolve => { release = resolve }) } },
+    './player': { playListById: async(list, id) => { played.push([list, id]) } },
+    './playedList': { clearPlayedList() {} },
+  })
+  const entries = ['z', 'y'].map(id => ({ musicInfo: music(id), playedAt: 123 }))
+  const pending = recent.playRecent(entries, 'z')
+  await recent.playRecent(entries, 'y')
+  release()
+  await pending
+  await recent.playRecent(entries, 'missing')
+  assert.deepEqual(played, [['temp', 'y']])
+})

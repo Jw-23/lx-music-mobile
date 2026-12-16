@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import Text from '@/components/common/Text'
-import Image from '@/components/common/Image'
 import { Icon } from '@/components/common/Icon'
 import PlaylistEditor from '@/components/PlaylistEditor'
 import StackTransition from '@/components/common/StackTransition'
@@ -9,19 +8,20 @@ import { useHomeScrollLock } from '../../pagerScroll'
 import MusicAddModal, { type MusicAddModalType } from '@/components/MusicAddModal'
 import { useMyList, useActiveListId } from '@/store/list/hook'
 import { useNavActiveId } from '@/store/common/hook'
-import { usePlayerMusicInfo } from '@/store/player/hook'
 import { design } from '@/theme/design'
 import { useCollectionColors } from './colors'
 import { useI18n } from '@/lang'
 import { useLayout, useHorizontalMode } from '@/utils/hooks'
 import { useBackHandler } from '@/utils/hooks/useBackHandler'
-import { addListMusics, getListMusics, removeUserList, setActiveList } from '@/core/list'
-import { setNavActiveId, updateSetting } from '@/core/common'
-import { playList, playListById } from '@/core/player/player'
-import { clearRecentHistory, useRecentHistory } from '@/core/player/recentHistory'
+import { getListMusics, removeUserList, setActiveList } from '@/core/list'
+import { updateSetting } from '@/core/common'
+import { playList } from '@/core/player/player'
+import { useRecentHistory } from '@/core/player/recentHistory'
 import { LIST_IDS } from '@/config/constant'
 import { confirmDialog, toast } from '@/utils/tools'
-import settingState from '@/store/setting/state'
+import { playRecent, RECENT_QUEUE } from '@/core/player/recentPlayback'
+import RecentList from './RecentList'
+import Artwork from './Artwork'
 import playerState from '@/store/player/state'
 import listState from '@/store/list/state'
 import CollectionDetail from './CollectionDetail'
@@ -30,35 +30,17 @@ import PlaylistManager from './MyList'
 type Route = 'overview' | 'recent' | 'playlist' | 'manage'
 const EMPTY_SONGS: LX.Music.MusicInfo[] = []
 
-const coverTones = ['#474CA1', '#136D72', '#85459A', '#AD4C33', '#315899', '#894265']
-const Artwork = ({ songs, size, favorite = false, seed = '' }: { songs: LX.Music.MusicInfo[], size: number, favorite?: boolean, seed?: string }) => {
-  const pics: string[] = []
-  for (const song of songs) {
-    if (song.meta.picUrl) pics.push(song.meta.picUrl)
-    if (pics.length === 4) break
-  }
-  const tone = favorite ? '#CA244E' : coverTones[seed.split('').reduce((hash, ch) => (hash * 31 + ch.charCodeAt(0)) >>> 0, 0) % coverTones.length]
-  const tile = pics.length === 4 ? '50%' : '100%'
-  return <View style={[styles.art, { width: size, height: size, borderRadius: Math.min(17, size * 0.17), backgroundColor: tone }]}>
-    {pics.length ? pics.slice(0, pics.length === 4 ? 4 : 1).map((url, index) => <Image key={index} url={url} style={{ width: tile, height: tile }} />) : <>
-      <View style={[styles.arc, { width: size * 1.42, height: size * 1.42, borderRadius: size, right: -size * 0.34, top: -size * 0.73 }]} />
-      <View style={[styles.arc, { width: size * 1.35, height: size * 1.35, borderRadius: size, left: -size * 0.58, bottom: -size * 0.7 }]} />
-      <Icon name={favorite ? 'love' : 'album'} rawSize={size * 0.36} color="#FFFFFF" />
-    </>}
-  </View>
-}
-
 export default () => {
   const wide = useHorizontalMode()
   const lists = useMyList()
   const activeId = useActiveListId()
   const navId = useNavActiveId()
-  const player = usePlayerMusicInfo()
   const recent = useRecentHistory()
   const colors = useCollectionColors()
   const t = useI18n()
   const { width, onLayout } = useLayout()
   const [route, setRoute] = useState<Route>('overview')
+  const [recentVisit, setRecentVisit] = useState(0)
   const [detailVisible, setDetailVisible] = useState(false)
   useHomeScrollLock('nav_love', route !== 'overview' || detailVisible)
   const baseRoute = useRef<Route>('playlist')
@@ -91,6 +73,12 @@ export default () => {
   useEffect(() => {
     const jump = () => {
       const id = playerState.playMusicInfo.listId
+      if (id === LIST_IDS.TEMP && listState.tempListMeta.id === RECENT_QUEUE) {
+        global.lx.jumpMyListPosition = false
+        setRecentVisit(value => value + 1)
+        setRoute('recent')
+        return
+      }
       if (id) setActiveList(id)
       setRoute('playlist')
       // The detail list consumes this flag after mounting.
@@ -114,11 +102,8 @@ export default () => {
 
   const openList = (id: string) => { setActiveList(id); setRoute('playlist') }
   const create = () => { setEditingList(undefined); setEditorVisible(true) }
-  const playSong = async(music: LX.Music.MusicInfo) => {
-    try {
-      await addListMusics(LIST_IDS.DEFAULT, [music], settingState.setting['list.addMusicLocationType'])
-      await playListById(LIST_IDS.DEFAULT, music.id)
-    } catch { toast(t('library_play_failed')) }
+  const playSong = async(id: string) => {
+    try { await playRecent(recent, id) } catch { toast(t('library_play_failed')) }
   }
   const playPlaylist = async(shuffle = false) => {
     if (!songs.length) return
@@ -126,10 +111,6 @@ export default () => {
       updateSetting({ 'player.togglePlayMethod': shuffle ? 'random' : 'listLoop' })
       await playList(activeId, shuffle ? Math.floor(Math.random() * songs.length) : 0)
     } catch { toast(t('library_play_failed')) }
-  }
-  const clearHistory = async() => {
-    if (!await confirmDialog({ message: t('library_clear_confirm') })) return
-    try { await clearRecentHistory() } catch { toast(t('library_save_failed')) }
   }
   const deletePlaylist = async() => {
     if (!list || list.id === LIST_IDS.DEFAULT || list.id === LIST_IDS.LOVE) return
@@ -144,20 +125,12 @@ export default () => {
     global.app_event.on('changeLoveListVisible', showManager)
     return () => { global.app_event.off('changeLoveListVisible', showManager) }
   }, [route])
-  const empty = (history: boolean) => <View style={styles.empty}>
-    <Icon name={history ? 'music_time' : 'album'} size={44} color={colors.accent} />
-    <Text color={colors.text} size={22} style={styles.emptyTitle}>{t(history ? 'library_recent_empty' : 'library_no_music')}</Text>
-    <Text size={15} color={colors.secondary} style={styles.emptyHint}>{t(history ? 'library_recent_empty_hint' : 'library_empty_hint')}</Text>
-    <Pressable style={styles.action} onPress={() => { setNavActiveId('nav_search') }} accessibilityRole="button"><Text size={17} color={colors.accent}>{t('library_search')}</Text></Pressable>
-  </View>
-
   const renderScreen = (screenRoute: Route) => <View style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={[styles.header, (wide || screenRoute !== 'overview') && { flexDirection: 'row', alignItems: 'center', gap: 20 }]}>
         {screenRoute !== 'overview' ? <Pressable style={styles.back} onPress={() => { setRoute(screenRoute === 'manage' ? managerOrigin.current : 'overview') }} accessibilityRole="button" accessibilityLabel={t('library_back')}><Icon name="chevron-left" size={20} color={colors.accent} /><Text color={colors.accent} size={17}>{t('library_title')}</Text></Pressable> : null}
         <View style={[styles.heading, (wide || screenRoute !== 'overview') && { flex: 1 }]}>
           <Text color={colors.text} size={screenRoute !== 'overview' ? 17 : wide ? 24 : design.type.largeTitle} style={styles.largeTitle} accessibilityRole="header" numberOfLines={1}>{t(screenRoute === 'overview' ? 'library_title' : screenRoute === 'recent' ? 'library_recent' : screenRoute === 'manage' ? 'library_manage' : 'library_playlists')}</Text>
           {screenRoute === 'overview' ? <Pressable style={[styles.action, { backgroundColor: colors.surface, borderRadius: 22 }]} onPress={create} accessibilityRole="button" accessibilityLabel={t('library_new_playlist')}><Text size={32} color={colors.accent}>+</Text></Pressable> : null}
-          {screenRoute === 'recent' && recent.length ? <Pressable onPress={clearHistory} style={styles.action} accessibilityRole="button" accessibilityLabel={t('library_clear')}><Icon name="eraser" size={20} color={colors.accent} /></Pressable> : null}
         </View>
       </View>
       {screenRoute === 'overview' ? <FlatList
@@ -167,13 +140,14 @@ export default () => {
         ListHeaderComponent={<>
           <View style={styles.sectionHeading}>
             <Pressable style={styles.recentLink} onPress={() => { setRoute('recent') }} accessibilityRole="button" accessibilityLabel={t('library_recent')}>
-              <Text color={colors.text} size={22} style={{ fontWeight: '700' }}>{t('library_recent')}</Text>
+              <Text color={colors.text} size={22} numberOfLines={1} style={{ fontWeight: '700', flexShrink: 1 }}>{t('library_recent')}</Text>
+              {recent.length ? <Text size={15} color={colors.accent} style={{ marginLeft: 'auto' }}>{t('library_all')}</Text> : null}
               <Icon name="chevron-right" rawSize={15} color={colors.secondary} />
             </Pressable>
           </View>
           {recent.length ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
-              {recent.slice(0, 8).map(entry => <Pressable key={entry.musicInfo.id} style={({ pressed }) => ({ width: recentSize, opacity: pressed ? 0.68 : 1 })} onPress={async() => playSong(entry.musicInfo)} accessibilityRole="button" accessibilityLabel={`${t('library_play')} ${entry.musicInfo.name}`}>
+              {recent.slice(0, 8).map(entry => <Pressable key={entry.musicInfo.id} style={({ pressed }) => ({ width: recentSize, opacity: pressed ? 0.68 : 1 })} onPress={async() => playSong(entry.musicInfo.id)} accessibilityRole="button" accessibilityLabel={`${t('library_play')} ${entry.musicInfo.name}`}>
                 <Artwork songs={[entry.musicInfo]} size={recentSize} seed={entry.musicInfo.id} />
                 <View style={styles.playBadge}><Icon name="play" rawSize={13} color="#FFFFFF" /></View>
                 <Text size={15} numberOfLines={1} style={{ marginTop: 8, fontWeight: '500' }}>{entry.musicInfo.name}</Text><Text size={13} color={colors.secondary} numberOfLines={1}>{entry.musicInfo.singer}</Text>
@@ -199,17 +173,7 @@ export default () => {
           <Text size={13} color={colors.secondary}>{t('library_song_count', { count: songsByList[item.id]?.length ?? 0 })}</Text>
         </Pressable>}
         ListEmptyComponent={<Text style={styles.emptyHint} color={colors.secondary}>{t('library_no_matches')}</Text>}
-      /> : screenRoute === 'manage' ? <PlaylistManager /> : screenRoute === 'recent' ? <FlatList
-        data={recent} keyExtractor={entry => entry.musicInfo.id} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20, flexGrow: 1 }}
-        ListEmptyComponent={empty(true)}
-        renderItem={({ item }) => <View style={[styles.songRow, { borderBottomColor: colors.separator }]}>
-          <Pressable style={styles.songMain} onPress={async() => playSong(item.musicInfo)} accessibilityRole="button" accessibilityLabel={`${t('library_play')} ${item.musicInfo.name}`}>
-            <Artwork songs={[item.musicInfo]} size={48} />
-            <View style={styles.songText}><Text size={17} numberOfLines={1} color={player.id === item.musicInfo.id ? colors.accent : colors.text}>{item.musicInfo.name}</Text><Text size={13} numberOfLines={1} color={colors.secondary}>{item.musicInfo.singer}</Text></View>
-          </Pressable>
-          <Pressable style={styles.action} onPress={() => { addRef.current?.show({ musicInfo: item.musicInfo, listId: '', isMove: false }) }} accessibilityRole="button" accessibilityLabel={`${t('library_add')} ${item.musicInfo.name}`}><Text size={26} color={colors.accent}>+</Text></Pressable>
-        </View>}
-      /> : <>
+      /> : screenRoute === 'manage' ? <PlaylistManager /> : screenRoute === 'recent' ? <RecentList key={recentVisit} entries={recent} onAdd={musicInfo => { addRef.current?.show({ musicInfo, listId: '', isMove: false }) }} /> : <>
         <View style={wide ? { flexDirection: 'row', alignItems: 'center' } : undefined}>
         <View style={[styles.playlistSummary, wide && { flex: 1 }]}>
           <Artwork songs={songs} size={wide ? 48 : 72} seed={activeId} favorite={list?.id === LIST_IDS.LOVE} />
@@ -249,23 +213,16 @@ const styles = StyleSheet.create({
   largeTitle: { flex: 1, fontWeight: '700', letterSpacing: -0.45 },
   back: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 6, alignSelf: 'flex-start' },
   overview: { paddingHorizontal: 20, paddingBottom: 28 },
-  recentLink: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  recentLink: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   recentEmpty: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 16 },
   playBadge: { position: 'absolute', right: 9, top: 9, backgroundColor: 'rgba(0,0,0,0.48)', width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  arc: { position: 'absolute', backgroundColor: 'rgba(255,255,255,0.13)' },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', marginTop: 4, marginBottom: 6 },
   sectionTitle: { fontWeight: '700', flex: 1 },
   action: { minWidth: 44, minHeight: 44, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
   filter: { flexDirection: 'row', alignItems: 'center', borderRadius: 13, paddingLeft: 14, marginBottom: 18 },
   card: { paddingBottom: 20, minWidth: 0 },
   cardTitle: { marginTop: 9, marginBottom: 3, fontWeight: '600' },
-  art: { borderRadius: 12, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, minHeight: 180 },
-  emptyTitle: { fontWeight: '600', marginTop: 18, textAlign: 'center' },
   emptyHint: { textAlign: 'center', marginVertical: 12, lineHeight: 23 },
-  songRow: { flexDirection: 'row', alignItems: 'center', minHeight: 72, borderBottomWidth: StyleSheet.hairlineWidth },
-  songMain: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
-  songText: { flex: 1, paddingHorizontal: 14 },
   playlistSummary: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12 },
   playActions: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, paddingBottom: 16 },
   playButton: { flex: 1, flexDirection: 'row', minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

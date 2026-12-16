@@ -102,7 +102,7 @@ function playback(options = {}) {
   const actions = { setMusicInfo() {}, updatePlayIndex(playIndex, playerPlayIndex) { Object.assign(state.playInfo, { playIndex, playerPlayIndex }) }, setPlayMusicInfo(listId, musicInfo, isTempPlay) { state.playMusicInfo = { listId, musicInfo, isTempPlay } }, setPlayListId(id) { state.playInfo.playerListId = id } }
   const playInfo = load('src/core/player/playInfo.ts', {
     '@/store/player/action': { default: actions }, '@/store/player/state': { default: state },
-    '@/utils/listManage': { getListMusicSync: id => id === 'saved' ? songs : [] }, '@/core/player/progress': { setProgress() {} },
+    '@/utils/listManage': { getListMusicSync: id => id === 'saved' ? songs : options.lists?.[id] ?? [] }, '@/core/player/progress': { setProgress() {} },
     '@/config/constant': { LIST_IDS: {} }, './playbackQueue': queue,
   }, { global: { app_event: { musicToggled() {} } } })
   const clearPlayedList = () => { state.playedList = [] }
@@ -841,4 +841,30 @@ test('TV queue adjustment preserves row identity while moving and supports the s
   const next = queueScreen(p, true).data.find(row => row.info.musicInfo.id === 'priority-a')
   assert.equal(next.key, row.key)
   assert.equal(p.state.tempPlayList[1].musicInfo.id, 'priority-a')
+})
+
+test('history starts on the selected song and next/previous keep the snapshot when history changes', async() => {
+  const lists = {}
+  const p = playback({ lists })
+  const recent = load('src/core/player/recentPlayback.ts', {
+    '@/config/constant': { LIST_IDS: { TEMP: 'temp' } },
+    '@/core/list': { setTempList: async(_, songs) => { lists.temp = songs } },
+    './player': p.player, './playedList': { clearPlayedList: () => { p.state.playedList = [] } },
+  })
+  const entries = ['z', 'y', 'x'].map(id => ({ musicInfo: song(id), playedAt: 1 }))
+  p.state.playedList.push({ listId: 'temp', musicInfo: song('z'), isTempPlay: false })
+  await recent.playRecent(entries, 'y')
+  assert.equal(p.state.playMusicInfo.listId, 'temp')
+  assert.equal(p.state.playMusicInfo.musicInfo.id, 'y')
+  assert.equal(p.state.playInfo.playerPlayIndex, 1)
+  entries[1].musicInfo.meta.filePath = 'changed'
+  entries.splice(0)
+  assert.equal(lists.temp[1].meta.filePath, undefined)
+  assert.equal((await p.player.getNextPlayMusicInfo()).musicInfo.id, 'x')
+  await p.player.playNext(true)
+  assert.equal(p.state.playMusicInfo.musicInfo.id, 'x')
+  await p.player.playPrev()
+  assert.equal(p.state.playMusicInfo.musicInfo.id, 'y')
+  assert.deepEqual(ids(p.songs), ['a', 'b', 'c', 'd'])
+  assert.deepEqual(ids(lists.temp), ['z', 'y', 'x'])
 })

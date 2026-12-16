@@ -24,7 +24,7 @@ function harness(file, imports = {}, globals = {}) {
   const same = (a, b) => a && b && a.length === b.length && a.every((value, index) => value === b[index])
   const react = {
     useRef(value) { const i = cursor++; cells[i] ||= { current: value }; return cells[i] },
-    useState(value) { const i = cursor++; if (!(i in cells)) cells[i] = value; return [cells[i], value => { const next = typeof value === 'function' ? value(cells[i]) : value; if (!Object.is(next, cells[i])) { cells[i] = next; dirty = true } }] },
+    useState(value) { const i = cursor++; if (!(i in cells)) cells[i] = typeof value === 'function' ? value() : value; return [cells[i], value => { const next = typeof value === 'function' ? value(cells[i]) : value; if (!Object.is(next, cells[i])) { cells[i] = next; dirty = true } }] },
     useMemo(fn, deps) { const i = cursor++; if (!same(cells[i]?.deps, deps)) cells[i] = { value: fn(), deps }; return cells[i].value },
     useLayoutEffect(fn, deps) { const i = cursor++; if (!same(cells[i]?.deps, deps)) effects.push(() => { cells[i]?.cleanup?.(); cells[i] = { deps, cleanup: fn() } }) },
     forwardRef: fn => fn, memo: fn => fn, createContext: value => ({ value, Provider: 'Provider' }), useContext: context => context.value,
@@ -273,7 +273,7 @@ test('library detail transitions retain the filtered overview and return from it
     '@/store/list/hook': { useMyList: () => lists, useActiveListId: () => state.activeListId }, '@/store/common/hook': { useNavActiveId: () => 'nav_love' }, '@/store/player/hook': { usePlayerMusicInfo: () => ({ id: '' }) }, '@/lang': { useI18n: () => t },
     '@/utils/hooks': { useLayout: () => ({ width: 390, onLayout() {} }), useHorizontalMode: () => false }, '@/utils/hooks/useBackHandler': { useBackHandler: fn => { back = fn } },
     '@/core/list': { getListMusics: async() => [], setActiveList: id => { state.activeListId = id } }, '@/core/common': {}, '@/core/player/player': {}, '@/core/player/recentHistory': { useRecentHistory: () => [] }, '@/config/constant': { LIST_IDS: { DEFAULT: 'default', LOVE: 'love', TEMP: 'temp' } }, '@/utils/tools': {},
-    '@/store/setting/state': { default: { setting: {} } }, '@/store/player/state': { default: {} }, '@/store/list/state': { default: state }, './CollectionDetail': { default: 'CollectionDetail' }, './MyList': { default: 'PlaylistManager' },
+    '@/store/setting/state': { default: { setting: {} } }, '@/store/player/state': { default: {} }, '@/store/list/state': { default: state }, './RecentList': { default: 'RecentList' }, './Artwork': { default: 'Artwork' }, '@/core/player/recentPlayback': { RECENT_QUEUE: 'recent-history' }, './CollectionDetail': { default: 'CollectionDetail' }, './MyList': { default: 'PlaylistManager' },
   }, { global: { app_event: event } })
   h.render(); await new Promise(resolve => setImmediate(resolve)); h.render()
   const stack = () => h.tree().props.children[0]
@@ -395,4 +395,37 @@ test('the Android TV switch can leave and re-enter both forced and automatic TV 
     assert.equal(settings['common.layoutOverride'], 'auto')
     h.cleanup()
   }
+})
+
+test('recent list stays still while listening, plays only search results, and separates editing from playback', async() => {
+  const plays = []; const removed = []; const added = []
+  const entries = ['A', 'B', 'C'].map(id => ({ musicInfo: { id, name: id, singer: id === 'B' ? 'Solo' : 'Duo', meta: {} }, playedAt: Date.now() }))
+  const h = harness('src/screens/Home/Views/Mylist/RecentList.tsx', {
+    '@/components/common/Icon': { Icon: 'Icon' }, '@/components/common/Text': { default: 'Text' }, './Artwork': { default: 'Artwork' },
+    './colors': { useCollectionColors: () => ({}) }, '@/lang': { useI18n: () => key => key },
+    '@/store/player/hook': { usePlayerMusicInfo: () => ({ id: 'B' }) }, '@/core/common': { updateSetting() {} },
+    '@/core/player/recentHistoryModel': pure('src/core/player/recentHistoryModel.ts'),
+    '@/core/player/recentHistory': { removeRecentMusic: async id => removed.push(id) },
+    '@/core/player/recentPlayback': { playRecent: async(items, id) => plays.push([id, Array.from(items, entry => entry.musicInfo.id)]) },
+    '@/utils/tools': {},
+  })
+  h.render({ entries, onAdd: music => added.push(music.id) })
+  const buttons = () => nodes(h.tree()).filter(node => node.type === 'Pressable')
+  const row = i => nodes(h.tree().props.renderItem({ item: h.tree().props.data[i] })).filter(node => node.type === 'Pressable')
+  await row(1)[0].props.onPress()
+  h.render({ entries: [entries[1], entries[0], entries[2]] })
+  assert.deepEqual(Array.from(h.tree().props.data, entry => entry.musicInfo.id), ['A', 'B', 'C'])
+  nodes(h.tree()).find(node => node.type === 'TextInput').props.onChangeText('Duo'); h.render()
+  await row(1)[0].props.onPress()
+  row(1)[1].props.onPress()
+  assert.deepEqual(added, ['C'])
+  await buttons().at(-2).props.onPress()
+  assert.deepEqual(plays, [['B', ['A', 'B', 'C']], ['C', ['A', 'C']], ['A', ['A', 'C']]])
+  buttons().at(-1).props.onPress(); h.render()
+  assert.equal(row(1)[0].props.disabled, true)
+  assert.equal(buttons().some(node => node.props.accessibilityLabel === 'library_clear'), false)
+  await row(1)[1].props.onPress()
+  assert.deepEqual(removed, ['C'])
+  assert.equal(plays.length, 3)
+  h.cleanup()
 })
