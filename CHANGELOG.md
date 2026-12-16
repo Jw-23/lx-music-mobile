@@ -6,6 +6,23 @@ Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Commit convention is based on [Conventional Commits](http://conventionalcommits.org).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [1.10.18](https://github.com/Jw-23/lx-music-mobile/compare/v1.10.17...v1.10.18) - 2026-12-16
+
+### 电视模式
+
+- 手机误开电视模式后，可从首页顶部或电视设置页点「返回手机版」。电视版也能在设置里切回手机布局，重启后保留选择。
+- 窄屏上将导航、歌曲信息和播放控制分行显示，避免按钮挤出屏幕。
+
+### 滑动与导航
+
+- 资料库歌单、最近播放和设置子页支持从左边缘向右滑动返回。当前页跟随手指右移，上一页从左侧露出，短距离松手可取消。
+- 修正电视切换栏目的动画方向，避免快速切换标签后跳回旧页面。可在基本设置中开关首页横滑。
+
+### 手机界面
+
+- 资料库整合最近播放、新建歌单和筛选入口，歌单封面随屏幕宽度排版。搜索框与音源选择分开，窄屏上的推荐歌单筛选分行显示。
+- 底部播放栏突出播放键。全屏播放器按可用高度调整封面和按钮，轻点页码圆点或左右滑动即可切换封面与歌词。
+
 ## [1.10.17](https://github.com/Jw-23/lx-music-mobile/compare/v1.10.14...v1.10.17) - 2026-10-25
 
 ### 声音与响度

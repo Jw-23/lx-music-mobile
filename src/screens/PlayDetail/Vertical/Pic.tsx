@@ -1,21 +1,21 @@
-import { useEffect, useMemo, useState } from 'react'
-import { View } from 'react-native'
-// import { useLayout } from '@/utils/hooks'
-import { createStyle } from '@/utils/tools'
-import { usePlayerMusicInfo } from '@/store/player/hook'
-import { useWindowSize } from '@/utils/hooks'
+import { useEffect, useRef, useState } from 'react'
+import { Animated, StyleSheet, View } from 'react-native'
+import { useIsPlay, usePlayerMusicInfo } from '@/store/player/hook'
+import { useLayout } from '@/utils/hooks'
+import useReducedMotion from '@/utils/hooks/useReducedMotion'
 import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
 import { useNavigationComponentDidAppear } from '@/navigation'
-import { HEADER_HEIGHT } from './components/Header'
 import Image from '@/components/common/Image'
-import { useStatusbarHeight } from '@/store/common/hook'
 import commonState from '@/store/common/state'
 
 
 export default ({ componentId }: { componentId: string }) => {
   const musicInfo = usePlayerMusicInfo()
-  const { width: winWidth, height: winHeight } = useWindowSize()
-  const statusBarHeight = useStatusbarHeight()
+  const { width, height, onLayout } = useLayout()
+  const playing = useIsPlay()
+  const reduced = useReducedMotion()
+  const scale = useRef(new Animated.Value(1)).current
+  const size = Math.max(0, Math.min(width - 56, height - 28, 430))
 
   const [animated, setAnimated] = useState(!!commonState.componentIds.playDetail)
   const [pic, setPic] = useState(musicInfo.pic)
@@ -26,30 +26,25 @@ export default ({ componentId }: { componentId: string }) => {
   useNavigationComponentDidAppear(componentId, () => {
     setAnimated(true)
   })
-  // console.log('render pic')
-
-  const style = useMemo(() => {
-    const imgWidth = Math.min(winWidth * 0.8, (winHeight - statusBarHeight - HEADER_HEIGHT) * 0.5)
-    return {
-      width: imgWidth,
-      height: imgWidth,
-      borderRadius: 16,
-    }
-  }, [statusBarHeight, winHeight, winWidth])
+  useEffect(() => {
+    if (reduced || !animated) { scale.setValue(1); return }
+    const motion = Animated.spring(scale, { toValue: playing ? 1 : 0.9, stiffness: 165, damping: 22, mass: 1, useNativeDriver: true })
+    motion.start()
+    return () => { motion.stop() }
+  }, [animated, playing, reduced, scale])
 
   return (
-    <View style={styles.container}>
-      <View style={{ ...styles.content, elevation: animated ? 3 : 0 }}>
-        <Image url={pic} nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pic} style={style} />
-      </View>
+    <View style={styles.container} onLayout={onLayout}>
+      <Animated.View style={[styles.content, { elevation: animated ? 8 : 0, transform: [{ scale }] }]}>
+        <Image url={pic} nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pic} style={{ width: size, height: size, borderRadius: 20 }} />
+      </Animated.View>
     </View>
   )
 }
 
-const styles = createStyle({
+const styles = StyleSheet.create({
   container: {
-    flexGrow: 1,
-    flexShrink: 1,
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     // backgroundColor: 'rgba(0,0,0,0.1)',
@@ -60,7 +55,7 @@ const styles = createStyle({
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.18,
     shadowRadius: 18,
-    backgroundColor: 'rgba(0,0,0,0)',
-    borderRadius: 16,
+    backgroundColor: '#242429',
+    borderRadius: 20,
   },
 })

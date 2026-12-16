@@ -4,8 +4,8 @@ import { View, StyleSheet } from 'react-native'
 
 import { pop } from '@/navigation'
 import StatusBar from '@/components/common/StatusBar'
-import { useTheme } from '@/store/theme/hook'
-import { usePlayerMusicInfo } from '@/store/player/hook'
+import { useI18n } from '@/lang'
+import { useDesignColors } from '@/theme/design'
 import Text from '@/components/common/Text'
 import { scaleSizeH } from '@/utils/pixelRatio'
 import { HEADER_HEIGHT as _HEADER_HEIGHT, NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
@@ -15,20 +15,15 @@ import { useStatusbarHeight } from '@/store/common/hook'
 import Btn from './Btn'
 import TimeoutExitBtn from './TimeoutExitBtn'
 
-export const HEADER_HEIGHT = scaleSizeH(_HEADER_HEIGHT)
+export const HEADER_HEIGHT = Math.max(48, scaleSizeH(_HEADER_HEIGHT))
 
 
 const Title = () => {
-  const theme = useTheme()
-  const musicInfo = usePlayerMusicInfo()
-
-
-  return (
-    <View style={styles.titleContent}>
-      <Text numberOfLines={1} style={styles.title}>{musicInfo.name}</Text>
-      <Text numberOfLines={1} style={styles.title} size={12} color={theme['c-font-label']}>{musicInfo.singer}</Text>
-    </View>
-  )
+  const t = useI18n()
+  const colors = useDesignColors()
+  return <View style={styles.titleContent}>
+    <Text size={15} color={colors.secondary} numberOfLines={1} style={{ fontWeight: '600' }}>{t('library_now_playing')}</Text>
+  </View>
 }
 
 export default memo(() => {
@@ -60,21 +55,13 @@ export default memo(() => {
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    // justifyContent: 'center',
     height: '100%',
+    paddingHorizontal: 8,
+    alignItems: 'center',
   },
   titleContent: {
     flex: 1,
     paddingHorizontal: 5,
-    // alignItems: 'center',
     justifyContent: 'center',
-  },
-  title: {
-    // flex: 1,
-    // textAlign: 'center',
-  },
-  icon: {
-    paddingLeft: 4,
-    paddingRight: 4,
   },
 })

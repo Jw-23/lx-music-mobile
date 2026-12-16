@@ -1,6 +1,7 @@
 import { memo } from 'react'
 
 import Theme from '../Theme'
+import IsHomePageScroll from './IsHomePageScroll'
 import TVMode from './TVMode'
 import LanRemoteButton from '@/components/LanRemotePanel'
 import Section from '../../components/Section'
@@ -31,6 +32,7 @@ export default memo(() => {
       <IsStartupPushPlayDetailScreen />
       <IsShowBackBtn />
       <IsShowExitBtn />
+      <IsHomePageScroll />
       <IsAutoHidePlayBar />
       <IsAllowProgressBarSeek />
       <IsUseSystemFileSelector />

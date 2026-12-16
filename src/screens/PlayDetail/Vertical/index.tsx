@@ -1,6 +1,7 @@
-import { memo, useRef, useEffect } from 'react'
-import { View, AppState } from 'react-native'
+import { memo, useRef, useEffect, useState } from 'react'
+import { View, AppState, Pressable } from 'react-native'
 
+import { useDesignColors } from '@/theme/design'
 import Header from './components/Header'
 // import Aside from './components/Aside'
 // import Main from './components/Main'
@@ -15,8 +16,12 @@ import { createStyle } from '@/utils/tools'
 // global.iskeep = false
 export default memo(({ componentId }: { componentId: string }) => {
   const showLyricRef = useRef(false)
+  const pager = useRef<PagerView>(null)
+  const colors = useDesignColors()
+  const [page, setPage] = useState(0)
 
   const onPageSelected = ({ nativeEvent }: PagerViewOnPageSelectedEvent) => {
+    setPage(nativeEvent.position)
     showLyricRef.current = nativeEvent.position == 1
     if (showLyricRef.current) {
       screenkeepAwake()
@@ -57,19 +62,24 @@ export default memo(({ componentId }: { componentId: string }) => {
       <Header />
       <View style={styles.container}>
         <PagerView
+          ref={pager}
           offscreenPageLimit={1}
-          overdrag
+          layoutDirection="ltr"
+          overScrollMode="never"
           onPageSelected={onPageSelected}
           // onPageScrollStateChanged={onPageScrollStateChanged}
           style={styles.pagerView}
         >
-          <View collapsable={false}>
+          <View style={styles.pagerView} collapsable={false}>
             <Pic componentId={componentId} />
           </View>
-          <View collapsable={false}>
+          <View style={styles.pagerView} collapsable={false}>
             <Lyric />
           </View>
         </PagerView>
+        <Pressable accessibilityRole="button" accessibilityLabel={global.i18n.t(page ? 'player_cover' : 'player_lyrics')} hitSlop={8} onPress={() => { pager.current?.setPage(1 - page) }} style={styles.indicator}>
+          {[0, 1].map(index => <View key={index} style={{ width: page === index ? 17 : 6, height: 6, borderRadius: 3, backgroundColor: page === index ? colors.accent : colors.secondary, opacity: page === index ? 1 : 0.45 }} />)}
+        </Pressable>
         <Player />
       </View>
     </>
@@ -84,18 +94,5 @@ const styles = createStyle({
   pagerView: {
     flex: 1,
   },
-  // pageIndicator: {
-  //   flex: 0,
-  //   flexDirection: 'row',
-  //   justifyContent: 'center',
-  //   paddingTop: 10,
-  //   // backgroundColor: 'rgba(0,0,0,0.1)',
-  // },
-  // pageIndicatorItem: {
-  //   height: 3,
-  //   width: '5%',
-  //   marginLeft: 2,
-  //   marginRight: 2,
-  //   borderRadius: 2,
-  // },
+  indicator: { height: 26, alignSelf: 'center', width: 62, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
 })

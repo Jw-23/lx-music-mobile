@@ -140,7 +140,7 @@ export default memo(({ componentId }: {
             </TouchableOpacity>
           </View>
         </View>
-        <PagerView
+        <PagerView layoutDirection="ltr"
           ref={pagerViewRef}
           onPageSelected={onPageSelected}
           // onPageScrollStateChanged={onPageScrollStateChanged}

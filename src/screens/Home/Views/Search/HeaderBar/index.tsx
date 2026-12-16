@@ -9,7 +9,8 @@ import SourceSelector, {
 } from '@/components/SourceSelector'
 import SearchInput, { type SearchInputType, type SearchInputProps } from './SearchInput'
 import { createStyle } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
+import { useDesignColors } from '@/theme/design'
+import { Icon } from '@/components/common/Icon'
 import { type Source as MusicSource } from '@/store/search/music/state'
 import { type Source as SonglistSource } from '@/store/search/songlist/state'
 
@@ -35,7 +36,7 @@ export interface HeaderBarType {
 export default forwardRef<HeaderBarType, HeaderBarProps>(({ onSourceChange, onTipSearch, onSearch, onHideTipList, onShowTipList }, ref) => {
   const sourceSelectorRef = useRef<SourceSelectorType>(null)
   const searchInputRef = useRef<SearchInputType>(null)
-  const theme = useTheme()
+  const colors = useDesignColors()
 
   useImperativeHandle(ref, () => ({
     setSourceList(list, source) {
@@ -51,31 +52,28 @@ export default forwardRef<HeaderBarType, HeaderBarProps>(({ onSourceChange, onTi
 
 
   return (
-    <View style={{ ...styles.searchBar, borderBottomColor: theme['c-border-background'] }}>
-      <View style={styles.selector}>
-        <SourceSelector ref={sourceSelectorRef} onSourceChange={onSourceChange} center />
+    <View style={styles.searchBar}>
+      <View style={[styles.field, { backgroundColor: colors.surface }]}>
+        <Icon name="search-2" rawSize={17} color={colors.secondary} />
+        <SearchInput
+          ref={searchInputRef}
+          onChangeText={onTipSearch}
+          onSubmit={onSearch}
+          onBlur={onHideTipList}
+          onTouchStart={onShowTipList}
+        />
       </View>
-      <SearchInput
-        ref={searchInputRef}
-        onChangeText={onTipSearch}
-        onSubmit={onSearch}
-        onBlur={onHideTipList}
-        onTouchStart={onShowTipList}
-      />
+      <View style={[styles.selector, { backgroundColor: colors.surface }]}>
+        <SourceSelector ref={sourceSelectorRef} onSourceChange={onSourceChange} center />
+        <View pointerEvents="none" style={styles.arrow}><Icon name="chevron-right" rawSize={11} color={colors.secondary} /></View>
+      </View>
     </View>
   )
 })
 
 const styles = createStyle({
-  searchBar: {
-    flexDirection: 'row',
-    height: 56,
-    zIndex: 2,
-    paddingHorizontal: 20,
-    paddingBottom: 10,
-    borderBottomWidth: 0,
-  },
-  selector: {
-    // width: 86,
-  },
+  searchBar: { flexDirection: 'row', height: 56, zIndex: 2, paddingHorizontal: 20, paddingBottom: 10, gap: 8 },
+  field: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 8, borderRadius: 14 },
+  selector: { maxWidth: '40%', paddingRight: 10, borderRadius: 14, justifyContent: 'center' },
+  arrow: { position: 'absolute', right: 9, transform: [{ rotate: '90deg' }] },
 })

@@ -1,14 +1,11 @@
 import { memo } from 'react'
-import { View, Platform, TouchableOpacity } from 'react-native'
-import { createStyle } from '@/utils/tools'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { type ListInfoItem } from '@/store/songlist/state'
 import Text from '@/components/common/Text'
-import { scaleSizeW } from '@/utils/pixelRatio'
 import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
-import { useTheme } from '@/store/theme/hook'
+import { useDesignColors } from '@/theme/design'
 import Image from '@/components/common/Image'
 
-const gap = scaleSizeW(15)
 export default memo(({ item, index, width, showSource, onPress }: {
   item: ListInfoItem
   index: number
@@ -16,69 +13,19 @@ export default memo(({ item, index, width, showSource, onPress }: {
   width: number
   onPress: (item: ListInfoItem, index: number) => void
 }) => {
-  const theme = useTheme()
-  const itemWidth = width - gap
-  const handlePress = () => {
-    onPress(item, index)
-  }
-  return (
-    item.source
-      ? (
-          <View style={{ ...styles.listItem, width: itemWidth }}>
-            <View style={{ ...styles.listItemImg, backgroundColor: theme['c-content-background'] }}>
-              <TouchableOpacity activeOpacity={0.5} onPress={handlePress}>
-                <Image url={item.img} nativeID={`${NAV_SHEAR_NATIVE_IDS.songlistDetail_pic}_from_${item.id}`} style={{ width: itemWidth, height: itemWidth, borderRadius: 12 }} />
-                { showSource ? <Text style={styles.sourceLabel} size={9} color="#fff" >{item.source}</Text> : null }
-              </TouchableOpacity>
-            </View>
-            <TouchableOpacity activeOpacity={0.5} onPress={handlePress}>
-              <Text style={styles.listItemTitle} numberOfLines={ 2 }>{item.name}</Text>
-            </TouchableOpacity>
-            {/* <Text>{JSON.stringify(item)}</Text> */}
-          </View>
-        )
-      : <View style={{ ...styles.listItem, width: itemWidth }} />
-  )
+  const colors = useDesignColors()
+  return <Pressable accessibilityRole="button" accessibilityLabel={item.name} onPress={() => { onPress(item, index) }}
+    style={({ pressed }) => ({ width, marginBottom: 22, opacity: pressed ? 0.68 : 1 })}>
+    <View style={[styles.cover, { backgroundColor: colors.surface }]}>
+      <Image url={item.img} nativeID={`${NAV_SHEAR_NATIVE_IDS.songlistDetail_pic}_from_${item.id}`} style={{ width, height: width }} />
+      {showSource ? <Text style={styles.source} size={11} color="#FFFFFF">{item.source}</Text> : null}
+    </View>
+    <Text size={16} numberOfLines={2} style={styles.name}>{item.name}</Text>
+    {item.author ? <Text size={13} color={colors.secondary} numberOfLines={1}>{item.author}</Text> : null}
+  </Pressable>
 })
-
-const styles = createStyle({
-  listItem: {
-    // width: 90,
-    margin: 10,
-  },
-  listItemImg: {
-    // backgroundColor: '#eee',
-    borderRadius: 12,
-    marginBottom: 10,
-    overflow: 'hidden',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: {
-          width: 0,
-          height: 1,
-        },
-        shadowOpacity: 0.20,
-        shadowRadius: 1.41,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
-  sourceLabel: {
-    paddingLeft: 4,
-    paddingBottom: 2,
-    paddingRight: 4,
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    borderBottomLeftRadius: 3,
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
-  },
-  listItemTitle: {
-    fontSize: 16,
-    // overflow: 'hidden',
-    marginBottom: 10,
-  },
+const styles = StyleSheet.create({
+  cover: { borderRadius: 16, overflow: 'hidden' },
+  source: { paddingHorizontal: 7, paddingVertical: 3, position: 'absolute', top: 9, right: 9, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.55)' },
+  name: { marginTop: 9, marginBottom: 3, fontWeight: '600' },
 })

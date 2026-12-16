@@ -18,12 +18,13 @@ function load(file, imports = {}, globals = {}) {
 }
 const remote = load('src/core/player/tvRemoteActions.ts')
 test('TV detection accepts Android TV, the native device flag and a manual box setting, without changing other platforms', () => {
-  for (const [OS, platformTV, nativeTV, forced, expected] of [
+  for (const [OS, platformTV, nativeTV, forced, expected, layout = 'auto'] of [
     ['android', false, false, false, false], ['android', true, false, false, true], ['android', false, true, false, true],
     ['android', false, false, true, true], ['ios', true, true, true, false],
+    ['android', true, true, false, false, 'mobile'], ['android', false, true, true, false, 'mobile'],
   ]) {
     const hook = load('src/utils/hooks/useTVMode.ts', {
-      'react-native': { Platform: { OS, isTV: platformTV }, NativeModules: { UtilsModule: { isTV: nativeTV } } }, '@/store/setting/hook': { useSettingValue: () => forced },
+      'react-native': { Platform: { OS, isTV: platformTV }, NativeModules: { UtilsModule: { isTV: nativeTV } } }, '@/store/setting/hook': { useSettingValue: key => key === 'common.layoutOverride' ? layout : forced },
     })
     assert.equal(hook.default(), expected)
   }

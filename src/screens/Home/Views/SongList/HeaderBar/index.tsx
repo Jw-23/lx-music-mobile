@@ -1,5 +1,5 @@
 import { forwardRef, useImperativeHandle, useRef } from 'react'
-import { View } from 'react-native'
+import { useWindowDimensions, View } from 'react-native'
 
 // import { useGetter, useDispatch } from '@/store'
 import SortTab, { type SortTabProps, type SortTabType } from './SortTab'
@@ -31,7 +31,7 @@ export default forwardRef<HeaderBarType, HeaderBarProps>(({ onSortChange, onTagC
   const tagRef = useRef<TagType>(null)
   const openListRef = useRef<OpenListType>(null)
   const sourceSelectorRef = useRef<SourceSelectorType>(null)
-  // const theme = useTheme()
+  const compact = useWindowDimensions().width < 600
 
   useImperativeHandle(ref, () => ({
     setSource(source, sortId, tagName, tagId) {
@@ -44,25 +44,20 @@ export default forwardRef<HeaderBarType, HeaderBarProps>(({ onSortChange, onTagC
 
 
   return (
-    <View style={styles.searchBar}>
+    <View style={[styles.bar, compact && styles.compact]}>
       <SortTab ref={sortTabRef} onSortChange={onSortChange} />
-      <Tag ref={tagRef} onTagChange={onTagChange} />
-      <OpenList ref={openListRef} />
-      <SourceSelector ref={sourceSelectorRef} onSourceChange={onSourceChange} />
+      <View style={[styles.actions, compact && styles.spread]}>
+        <Tag ref={tagRef} onTagChange={onTagChange} />
+        <OpenList ref={openListRef} />
+        <SourceSelector ref={sourceSelectorRef} onSourceChange={onSourceChange} />
+      </View>
     </View>
   )
 })
 
 const styles = createStyle({
-  searchBar: {
-    flexDirection: 'row',
-    height: 56,
-    paddingHorizontal: 12,
-    zIndex: 2,
-    // paddingRight: 10,
-    // borderBottomWidth: 0,
-  },
-  selector: {
-    width: 86,
-  },
+  bar: { flexDirection: 'row', height: 50, paddingHorizontal: 20, zIndex: 2 },
+  compact: { flexDirection: 'column', height: 90 },
+  actions: { flexDirection: 'row', height: 44, alignSelf: 'center' },
+  spread: { alignSelf: 'stretch', justifyContent: 'space-between' },
 })

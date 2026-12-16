@@ -24,7 +24,7 @@ export default ({ children, tvInsets = true }: Props) => {
   useEffect(() => { NativeModules.UtilsModule?.setTVMode?.(tv) }, [tv])
   const windowSize = useWindowSize()
   const pic = useBgPic()
-  const content = useMemo(() => <View style={{ flex: 1, paddingHorizontal: tv && tvInsets ? 28 : 0, paddingVertical: tv && tvInsets ? 18 : 0 }}>{children}</View>, [children, tv, tvInsets])
+  const content = useMemo(() => <View style={{ flex: 1, paddingHorizontal: tv && tvInsets ? (windowSize.width < 600 ? 12 : 28) : 0, paddingVertical: tv && tvInsets ? 18 : 0 }}>{children}</View>, [children, tv, tvInsets, windowSize.width])
   // const [wh, setWH] = useState<{ width: number | string, height: number | string }>({ width: '100%', height: Dimensions.get('screen').height })
 
   // 固定宽高度 防止弹窗键盘时大小改变导致背景被缩放

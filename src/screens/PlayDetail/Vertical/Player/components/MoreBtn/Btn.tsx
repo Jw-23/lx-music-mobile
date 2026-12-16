@@ -23,7 +23,9 @@ export default ({ icon, color, onPress, onLongPress }: {
 
 const styles = createStyle({
   cotrolBtn: {
-    marginLeft: 5,
+    maxWidth: 46,
+    minWidth: 44,
+    minHeight: 44,
     justifyContent: 'center',
     alignItems: 'center',
 

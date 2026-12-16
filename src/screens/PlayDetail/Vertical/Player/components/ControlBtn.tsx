@@ -1,13 +1,8 @@
-import { TouchableOpacity, View } from 'react-native'
+import { TouchableOpacity, View, StyleSheet, useWindowDimensions } from 'react-native'
 import { Icon } from '@/components/common/Icon'
 import { useTheme } from '@/store/theme/hook'
-// import { useIsPlay } from '@/store/player/hook'
 import { playNext, playPrev, togglePlay } from '@/core/player/player'
 import { useIsPlay } from '@/store/player/hook'
-import { createStyle } from '@/utils/tools'
-import { useWindowSize } from '@/utils/hooks'
-import { BTN_WIDTH } from './MoreBtn/Btn'
-import { useMemo } from 'react'
 
 const PrevBtn = ({ size }: { size: number }) => {
   const theme = useTheme()
@@ -15,8 +10,8 @@ const PrevBtn = ({ size }: { size: number }) => {
     void playPrev()
   }
   return (
-    <TouchableOpacity style={{ ...styles.cotrolBtn, width: size, height: size }} accessibilityRole="button" accessibilityLabel={global.i18n.t('library_previous')} activeOpacity={0.5} onPress={handlePlayPrev}>
-      <Icon name='prevMusic' color={theme['c-font']} rawSize={size * 0.62} />
+    <TouchableOpacity style={{ ...styles.control, width: size, height: size }} accessibilityRole="button" accessibilityLabel={global.i18n.t('library_previous')} activeOpacity={0.5} onPress={handlePlayPrev}>
+      <Icon name='prevMusic' color={theme['c-font']} rawSize={size * 0.5} />
     </TouchableOpacity>
   )
 }
@@ -26,8 +21,8 @@ const NextBtn = ({ size }: { size: number }) => {
     void playNext()
   }
   return (
-    <TouchableOpacity style={{ ...styles.cotrolBtn, width: size, height: size }} accessibilityRole="button" accessibilityLabel={global.i18n.t('library_next')} activeOpacity={0.5} onPress={handlePlayNext}>
-      <Icon name='nextMusic' color={theme['c-font']} rawSize={size * 0.62} />
+    <TouchableOpacity style={{ ...styles.control, width: size, height: size }} accessibilityRole="button" accessibilityLabel={global.i18n.t('library_next')} activeOpacity={0.5} onPress={handlePlayNext}>
+      <Icon name='nextMusic' color={theme['c-font']} rawSize={size * 0.5} />
     </TouchableOpacity>
   )
 }
@@ -36,53 +31,22 @@ const TogglePlayBtn = ({ size }: { size: number }) => {
   const theme = useTheme()
   const isPlay = useIsPlay()
   return (
-    <TouchableOpacity style={{ ...styles.cotrolBtn, width: size, height: size }} accessibilityRole="button" accessibilityLabel={global.i18n.t(isPlay ? 'player_pause' : 'library_play')} activeOpacity={0.5} onPress={togglePlay}>
-      <Icon name={isPlay ? 'pause' : 'play'} color={theme['c-font']} rawSize={size * 0.62} />
+    <TouchableOpacity style={{ ...styles.control, width: size, height: size, borderRadius: size / 2, backgroundColor: theme['c-font'] }} accessibilityRole="button" accessibilityLabel={global.i18n.t(isPlay ? 'player_pause' : 'library_play')} activeOpacity={0.5} onPress={togglePlay}>
+      <Icon name={isPlay ? 'pause' : 'play'} color={theme['c-content-background']} rawSize={size * 0.44} />
     </TouchableOpacity>
   )
 }
 
-const MAX_SIZE = BTN_WIDTH * 1.6
-const MIN_SIZE = BTN_WIDTH * 1.2
-
 export default () => {
-  const winSize = useWindowSize()
-  const maxHeight = Math.max(winSize.height * 0.11, MIN_SIZE)
-  const containerStyle = useMemo(() => {
-    return {
-      ...styles.conatiner,
-      maxHeight,
-    }
-  }, [maxHeight])
-  const size = Math.min(Math.max(winSize.width * 0.33 * global.lx.fontSize * 0.4, MIN_SIZE), MAX_SIZE, maxHeight)
-
-  return (
-    <View style={containerStyle}>
-      <PrevBtn size={size} />
-      <TogglePlayBtn size={size}/>
-      <NextBtn size={size} />
-    </View>
-  )
+  const { height } = useWindowDimensions()
+  const compact = height < 680
+  return <View style={[styles.row, { paddingVertical: compact ? 6 : 14 }]}>
+    <PrevBtn size={56} />
+    <TogglePlayBtn size={compact ? 58 : 68} />
+    <NextBtn size={56} />
+  </View>
 }
-
-
-const styles = createStyle({
-  conatiner: {
-    flexDirection: 'row',
-    justifyContent: 'space-evenly',
-    alignItems: 'center',
-    flexGrow: 1,
-    flexShrink: 1,
-    paddingHorizontal: '4%',
-    paddingVertical: 16,
-    // backgroundColor: 'rgba(0, 0, 0, .1)',
-  },
-  cotrolBtn: {
-    justifyContent: 'center',
-    alignItems: 'center',
-
-    // backgroundColor: '#ccc',
-    shadowOpacity: 1,
-    textShadowRadius: 1,
-  },
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'center' },
+  control: { justifyContent: 'center', alignItems: 'center' },
 })

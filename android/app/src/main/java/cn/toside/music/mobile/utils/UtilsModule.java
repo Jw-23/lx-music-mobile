@@ -71,6 +71,9 @@ public class UtilsModule extends ReactContextBaseJavaModule {
       cn.toside.music.mobile.tv.TvRemote.setEnabled(enabled);
       android.app.Activity activity = getCurrentActivity();
       if (activity != null) {
+        if (activity instanceof cn.toside.music.mobile.MainActivity) {
+          ((cn.toside.music.mobile.MainActivity) activity).updateTVWindow(enabled);
+        }
         if (enabled) cn.toside.music.mobile.tv.TvFocusOutline.install(activity.getWindow().getDecorView());
         activity.getWindow().getDecorView().invalidate();
       }

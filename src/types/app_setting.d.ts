@@ -51,6 +51,7 @@ declare global {
        */
       'common.homePageScroll': boolean
       'common.tvMode': boolean
+      'common.layoutOverride': 'auto' | 'mobile'
 
       /**
        * 允许通过底栏进度条调整进度

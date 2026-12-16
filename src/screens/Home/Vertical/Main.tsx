@@ -54,17 +54,23 @@ const TouchMain = () => {
   const pager = useRef<ComponentRef<typeof PagerView>>(null)
   const initialPage = useRef(homePageIndex[commonState.navActiveId]).current
   const targetIndex = useRef(initialPage)
+  const dragging = useRef(false)
   const pendingIndex = useRef<number | null>(null)
   const revision = useRef(0)
   const onPageSelected = useCallback(({ nativeEvent: { position } }: PagerViewOnPageSelectedEvent) => {
     if (!HOME_PAGE_IDS[position]) return
+    // Ignore late native callbacks after a newer tap has already settled.
+    if (!dragging.current && pendingIndex.current === null && position !== targetIndex.current) return
     if (pendingIndex.current !== null && pendingIndex.current !== position) return
     pendingIndex.current = null
     targetIndex.current = position
     if (position !== homePageIndex[commonState.navActiveId]) setNavActiveId(HOME_PAGE_IDS[position])
   }, [])
   const onPageScrollStateChanged = useCallback(({ nativeEvent: { pageScrollState } }: PageScrollStateChangedNativeEvent) => {
-    if (pageScrollState === 'dragging') pendingIndex.current = null
+    if (pageScrollState === 'dragging') {
+      dragging.current = true
+      pendingIndex.current = null
+    } else if (pageScrollState === 'idle') dragging.current = false
     // Native swipes and adjacent-tab slides already animate the complete page.
     if (pageScrollState !== 'idle') setTransition(current => current.enabled ? { ...current, enabled: false } : current)
     global.lx.homePagerIdle = pageScrollState === 'idle'
@@ -91,6 +97,7 @@ const TouchMain = () => {
       const index = homePageIndex[id]
       const distance = index - targetIndex.current
       if (!distance) return
+      dragging.current = false
       const adjacent = Math.abs(distance) === 1 && !motion.current
       targetIndex.current = index
       pendingIndex.current = index
@@ -121,7 +128,13 @@ const TVMain = () => {
   const active = useNavActiveId()
   const visited = useRef(new Set<HomeTabId>())
   visited.current.add(active)
-  return <PageTransition transitionKey={active} direction={1}>
+  const previous = useRef(active)
+  const direction = useRef(1)
+  if (previous.current !== active) {
+    direction.current = Math.sign(homePageIndex[active] - homePageIndex[previous.current])
+    previous.current = active
+  }
+  return <PageTransition transitionKey={active} direction={direction.current}>
     {HOME_PAGE_IDS.filter(id => visited.current.has(id)).map(id => {
       const Screen = id === 'nav_setting' ? TVSettings : screens[id]
       return <TVFocusScope key={id} blocked={id !== active} style={[styles.page, id !== active && { display: 'none' }]}>

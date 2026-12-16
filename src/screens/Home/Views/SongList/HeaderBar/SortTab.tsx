@@ -2,10 +2,9 @@ import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'reac
 import { ScrollView, TouchableOpacity } from 'react-native'
 import songlistState, { type SortInfo, type Source } from '@/store/songlist/state'
 import { useI18n } from '@/lang'
-import { useTheme } from '@/store/theme/hook'
+import { useDesignColors } from '@/theme/design'
 import Text from '@/components/common/Text'
 import { createStyle } from '@/utils/tools'
-import { BorderWidths } from '@/theme'
 
 export interface SortTabProps {
   onSortChange: (id: string) => void
@@ -20,7 +19,7 @@ export default forwardRef<SortTabType, SortTabProps>(({ onSortChange }, ref) => 
   const [sortList, setSortList] = useState<SortInfo[]>([])
   const [activeId, setActiveId] = useState<SortInfo['id']>('')
   const t = useI18n()
-  const theme = useTheme()
+  const colors = useDesignColors()
   const scrollViewRef = useRef<ScrollView>(null)
 
   useImperativeHandle(ref, () => ({
@@ -41,11 +40,11 @@ export default forwardRef<SortTabType, SortTabProps>(({ onSortChange }, ref) => 
   }
 
   return (
-    <ScrollView ref={scrollViewRef} style={styles.container} keyboardShouldPersistTaps={'always'} horizontal>
+    <ScrollView ref={scrollViewRef} style={styles.container} contentContainerStyle={styles.content} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" horizontal>
       {
         sorts.map(s => (
-          <TouchableOpacity style={styles.button} onPress={() => { handleSortChange(s.id) }} key={s.id}>
-            <Text style={{ ...styles.buttonText, borderBottomColor: activeId == s.id ? theme['c-primary-background-active'] : 'transparent' }} color={activeId == s.id ? theme['c-primary-font-active'] : theme['c-font']}>{s.label}</Text>
+          <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: activeId === s.id }} style={[styles.button, activeId === s.id && { backgroundColor: colors.surface }]} onPress={() => { handleSortChange(s.id) }} key={s.id}>
+            <Text size={16} style={{ fontWeight: activeId === s.id ? '600' : '400' }} color={activeId === s.id ? colors.accent : colors.secondary}>{s.label}</Text>
           </TouchableOpacity>
         ))
       }
@@ -55,27 +54,7 @@ export default forwardRef<SortTabType, SortTabProps>(({ onSortChange }, ref) => 
 
 
 const styles = createStyle({
-  container: {
-    flexGrow: 1,
-    flexShrink: 1,
-    // paddingLeft: 5,
-    // paddingRight: 5,
-  },
-  button: {
-    // height: 38,
-    // lineHeight: 38,
-    justifyContent: 'center',
-    paddingLeft: 14,
-    paddingRight: 14,
-    // width: 80,
-    // backgroundColor: 'rgba(0,0,0,0.1)',
-  },
-  buttonText: {
-    // height: 38,
-    // lineHeight: 38,
-    textAlign: 'center',
-    paddingHorizontal: 2,
-    paddingVertical: 3,
-    borderBottomWidth: BorderWidths.normal3,
-  },
+  container: { flexGrow: 1, flexShrink: 1 },
+  content: { alignItems: 'center', gap: 4 },
+  button: { minHeight: 44, justifyContent: 'center', borderRadius: 14, paddingHorizontal: 14 },
 })

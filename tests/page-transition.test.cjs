@@ -35,6 +35,7 @@ function harness(file, imports = {}, globals = {}) {
   const jsx = (type, props, key) => ({ type, props, key })
   const animate = (value, config, children) => ({ value, config, children, stopped: false, start(done) { this.done = done; running.push(this) }, stop() { this.stopped = true }, finish() { if (this.value) this.value.setValue(this.config.toValue); this.children?.forEach(child => child.value.setValue(child.config.toValue)); this.done?.({ finished: true }) } })
   const native = {
+    PanResponder: { create: spec => ({ panHandlers: spec }) },
     requireNativeComponent: name => 'Native:' + name, View: 'View', TouchableOpacity: 'TouchableOpacity', FlatList: 'FlatList', TextInput: 'TextInput', SafeAreaView: 'SafeAreaView', Platform: { OS: 'android' }, ScrollView: 'ScrollView', Pressable: 'Pressable', ActivityIndicator: 'Spinner', Keyboard: { dismiss() {} },
     StyleSheet: { create: value => value, absoluteFill: {} }, useWindowDimensions: () => ({ width }),
     Easing: { cubic: 'cubic', out: value => value, bezier: (...args) => args },
@@ -94,6 +95,26 @@ test('settings push and pop retain both levels until completion and expose only 
   h.running.at(-1).finish(); h.render()
   assert.equal(h.tree().props.children[1], null); assert.equal(h.tree().props.children[0].props.pointerEvents, 'auto'); assert.equal(h.tree().props.children[0].props.children.props.children, root)
 })
+test('only a deliberate right swipe from the left edge dismisses a detail', () => {
+  const h = harness('src/components/common/StackTransition.tsx')
+  let pops = 0
+  h.render({ children: 'root', detailKey: 'basic', detail: 'basic', onBack: () => { pops++ } })
+  h.running.at(-1).finish()
+  const detail = h.tree().props.children[1].props
+  const drag = { moveX: 26, dx: 14, dy: 5, numberActiveTouches: 1, vx: 0 }
+  for (const patch of [{ moveX: 110 }, { moveX: 12, dx: -10 }, { dy: 200 }, { numberActiveTouches: 2 }]) {
+    assert.equal(detail.onMoveShouldSetPanResponderCapture(null, { ...drag, ...patch }), false)
+  }
+  assert.equal(detail.onMoveShouldSetPanResponderCapture(null, drag), true)
+  detail.onPanResponderMove(null, { ...drag, dx: 126 })
+  assert.equal(detail.style[1].transform[0].translateX.value.value, 1 - 140 / 390)
+  detail.onPanResponderRelease(null, { ...drag, dx: 24 })
+  h.running.at(-1).finish()
+  assert.equal(detail.style[1].transform[0].translateX.value.value, 1)
+  assert.equal(pops, 0)
+  detail.onPanResponderRelease(null, { ...drag, dx: 126 })
+  assert.equal(pops, 1)
+})
 test('an interrupted settings pop cannot hide a newer detail or clear it after unmount', () => {
   const h = harness('src/components/common/StackTransition.tsx')
   h.render({ children: 'root', detailKey: 'basic', detail: 'basic' }); h.running.at(-1).finish()
@@ -148,6 +169,7 @@ test('adjacent tab taps slide natively, distant taps skip intermediate pages, an
   h.select(0); assert.equal(h.state.navActiveId, 'nav_songlist'); h.select(1)
   h.tap('nav_setting'); assert.equal(h.tree().props.enabled, true); assert.equal(h.lx.homePagerIdle, true); assert.deepEqual(h.calls.at(-1), { index: 4, animated: false })
   h.tap('nav_love'); h.select(4); assert.equal(h.state.navActiveId, 'nav_love'); h.select(0)
+  h.select(4); assert.equal(h.state.navActiveId, 'nav_love')
   assert.equal(h.tree().props.direction, -1); assert.equal(h.tree().props.transitionKey, 'nav_love:3')
   h.cleanup(); assert.equal(h.event.listenerCount('navActiveIdUpdated'), 0)
 })
@@ -305,10 +327,10 @@ test('TV navigation never mounts a swipe pager and excludes cached inactive scen
   assert.equal(h.pager(), undefined)
   const scopes = () => nodes(h.tree()).filter(node => node.type === 'TVFocusScope')
   assert.equal(scopes().length, 1); assert.equal(scopes()[0].key, 'nav_love'); assert.equal(scopes()[0].props.blocked, false)
-  h.tap('nav_search'); assert.equal(scopes().length, 2)
+  h.tap('nav_search'); assert.equal(scopes().length, 2); assert.equal(h.tree().props.direction, 1)
   assert.equal(scopes().find(node => node.key === 'nav_love').props.blocked, true)
   assert.equal(scopes().find(node => node.key === 'nav_search').props.blocked, false)
-  h.tap('nav_love'); assert.equal(scopes().length, 2); assert.equal(scopes().find(node => node.key === 'nav_search').props.blocked, true)
+  h.tap('nav_love'); assert.equal(h.tree().props.direction, -1); assert.equal(scopes().length, 2); assert.equal(scopes().find(node => node.key === 'nav_search').props.blocked, true)
   h.cleanup()
 })
 test('focus scopes use the native descendant gate and autofocus on TV, preserving a plain view on phones', () => {
@@ -337,16 +359,40 @@ test('TV modals autofocus their content, skip the full-screen backdrop and block
 })
 test('the TV shell uses three primary destinations and keeps phone control and settings as compact actions', () => {
   let active = 'nav_love'
+  let enabled = true
   const h = harness('src/screens/TV/Shell.tsx', {
+    '../Home/Views/Setting/settings/Basic/TVMode': { changeTVMode: value => { enabled = value } },
     '@/store/common/hook': { useNavActiveId: () => active }, '@/core/common': { setNavActiveId: id => { active = id } }, '@/lang': { useI18n: () => key => key },
     '@/components/common/Text': { default: 'Text' }, '@/components/common/StatusBar': { default: 'StatusBar' }, '../Home/Vertical/Main': { default: 'Main' }, '@/theme/tv': { TV_COLORS: {} },
     '@/navigation': {}, '@/store/common/state': { default: { componentIds: {} } }, './Button': { default: 'TVButton' }, './Transport': { default: 'Transport' },
   }, { global: { app_event: new EventEmitter() } })
   h.render()
+  nodes(h.tree()).find(node => node.type === 'Pressable' && node.props.children?.props?.children === 'tv_return_mobile').props.onPress()
+  assert.equal(enabled, false)
   let tabs = nodes(h.tree()).filter(node => node.props?.accessibilityRole === 'tab')
   assert.equal(tabs.length, 3); assert.equal(nodes(h.tree()).find(node => node.type === 'LanRemoteButton').props.compact, true)
   tabs[1].props.onPress(); h.render(); assert.equal(active, 'nav_songlist')
   tabs = nodes(h.tree()).filter(node => node.props?.accessibilityRole === 'tab'); assert.equal(tabs.length, 5)
   assert.equal(nodes(h.tree()).filter(node => node.type === 'Transport').length, 1)
   h.cleanup()
+})
+
+test('the Android TV switch can leave and re-enter both forced and automatic TV layouts', () => {
+  for (const isTVDevice of [false, true]) {
+    const settings = { 'common.tvMode': !isTVDevice, 'common.layoutOverride': 'auto' }
+    const h = harness('src/screens/Home/Views/Setting/settings/Basic/TVMode.tsx', {
+      '@/components/common/CheckBox': { default: 'CheckBox' }, '@/lang': { useI18n: () => key => key },
+      '@/core/common': { updateSetting: patch => Object.assign(settings, patch) },
+      '@/utils/hooks/useTVMode': { isTVDevice, default: () => settings['common.layoutOverride'] !== 'mobile' && (isTVDevice || settings['common.tvMode']) },
+    })
+    assert.equal(h.render().props.check, true)
+    h.tree().props.onChange(false)
+    assert.equal(h.render().props.check, false)
+    assert.equal(settings['common.tvMode'], false)
+    assert.equal(settings['common.layoutOverride'], isTVDevice ? 'mobile' : 'auto')
+    h.tree().props.onChange(true)
+    assert.equal(h.render().props.check, true)
+    assert.equal(settings['common.layoutOverride'], 'auto')
+    h.cleanup()
+  }
 })

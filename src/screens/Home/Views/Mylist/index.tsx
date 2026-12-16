@@ -30,11 +30,21 @@ import PlaylistManager from './MyList'
 type Route = 'overview' | 'recent' | 'playlist' | 'manage'
 const EMPTY_SONGS: LX.Music.MusicInfo[] = []
 
-const Artwork = ({ songs, size, favorite = false }: { songs: LX.Music.MusicInfo[], size: number, favorite?: boolean }) => {
-  const colors = useCollectionColors()
-  const pics = songs.filter(song => song.meta.picUrl).slice(0, 4)
-  return <View style={[styles.art, { width: size, height: size, backgroundColor: colors.surface }]}>
-    {pics.length ? pics.slice(0, pics.length >= 4 ? 4 : 1).map((song, index) => <Image key={`${song.id}_${index}`} url={song.meta.picUrl} style={{ width: pics.length >= 4 ? size / 2 : size, height: pics.length >= 4 ? size / 2 : size }} />) : <Icon name={favorite ? 'love' : 'album'} size={size * 0.34} color={colors.accent} />}
+const coverTones = ['#474CA1', '#136D72', '#85459A', '#AD4C33', '#315899', '#894265']
+const Artwork = ({ songs, size, favorite = false, seed = '' }: { songs: LX.Music.MusicInfo[], size: number, favorite?: boolean, seed?: string }) => {
+  const pics: string[] = []
+  for (const song of songs) {
+    if (song.meta.picUrl) pics.push(song.meta.picUrl)
+    if (pics.length === 4) break
+  }
+  const tone = favorite ? '#CA244E' : coverTones[seed.split('').reduce((hash, ch) => (hash * 31 + ch.charCodeAt(0)) >>> 0, 0) % coverTones.length]
+  const tile = pics.length === 4 ? '50%' : '100%'
+  return <View style={[styles.art, { width: size, height: size, borderRadius: Math.min(17, size * 0.17), backgroundColor: tone }]}>
+    {pics.length ? pics.slice(0, pics.length === 4 ? 4 : 1).map((url, index) => <Image key={index} url={url} style={{ width: tile, height: tile }} />) : <>
+      <View style={[styles.arc, { width: size * 1.42, height: size * 1.42, borderRadius: size, right: -size * 0.34, top: -size * 0.73 }]} />
+      <View style={[styles.arc, { width: size * 1.35, height: size * 1.35, borderRadius: size, left: -size * 0.58, bottom: -size * 0.7 }]} />
+      <Icon name={favorite ? 'love' : 'album'} rawSize={size * 0.36} color="#FFFFFF" />
+    </>}
   </View>
 }
 
@@ -61,7 +71,8 @@ export default () => {
   const list = lists.find(list => list.id === activeId) ?? (activeId === LIST_IDS.TEMP ? listState.tempList : undefined)
   const songs = songsByList[activeId] ?? EMPTY_SONGS
   const columns = Math.max(2, Math.min(4, Math.floor(width / 220)))
-  const cardSize = Math.max(100, (width - 40 - 16 * (columns - 1)) / columns)
+  const cardSize = Math.max(1, Math.floor((width - 40 - 16 * (columns - 1)) / columns))
+  const recentSize = Math.max(96, Math.min(146, Math.round(width * 0.32)))
 
   useEffect(() => {
     let cancelled = false
@@ -141,11 +152,11 @@ export default () => {
   </View>
 
   const renderScreen = (screenRoute: Route) => <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={[styles.header, wide && { flexDirection: 'row', alignItems: 'center', gap: 20 }]}>
+      <View style={[styles.header, (wide || screenRoute !== 'overview') && { flexDirection: 'row', alignItems: 'center', gap: 20 }]}>
         {screenRoute !== 'overview' ? <Pressable style={styles.back} onPress={() => { setRoute(screenRoute === 'manage' ? managerOrigin.current : 'overview') }} accessibilityRole="button" accessibilityLabel={t('library_back')}><Icon name="chevron-left" size={20} color={colors.accent} /><Text color={colors.accent} size={17}>{t('library_title')}</Text></Pressable> : null}
-        <View style={[styles.heading, wide && { flex: 1 }]}>
-          <Text color={colors.text} size={wide ? 22 : screenRoute === 'overview' ? design.type.largeTitle : 28} style={styles.largeTitle} accessibilityRole="header" numberOfLines={1}>{t(screenRoute === 'overview' ? 'library_title' : screenRoute === 'recent' ? 'library_recent' : screenRoute === 'manage' ? 'library_manage' : 'library_playlists')}</Text>
-          {screenRoute === 'overview' ? <Pressable style={styles.action} onPress={create} accessibilityRole="button" accessibilityLabel={t('library_new_playlist')}><Text size={32} color={colors.accent}>+</Text></Pressable> : null}
+        <View style={[styles.heading, (wide || screenRoute !== 'overview') && { flex: 1 }]}>
+          <Text color={colors.text} size={screenRoute !== 'overview' ? 17 : wide ? 24 : design.type.largeTitle} style={styles.largeTitle} accessibilityRole="header" numberOfLines={1}>{t(screenRoute === 'overview' ? 'library_title' : screenRoute === 'recent' ? 'library_recent' : screenRoute === 'manage' ? 'library_manage' : 'library_playlists')}</Text>
+          {screenRoute === 'overview' ? <Pressable style={[styles.action, { backgroundColor: colors.surface, borderRadius: 22 }]} onPress={create} accessibilityRole="button" accessibilityLabel={t('library_new_playlist')}><Text size={32} color={colors.accent}>+</Text></Pressable> : null}
           {screenRoute === 'recent' && recent.length ? <Pressable onPress={clearHistory} style={styles.action} accessibilityRole="button" accessibilityLabel={t('library_clear')}><Icon name="eraser" size={20} color={colors.accent} /></Pressable> : null}
         </View>
       </View>
@@ -154,26 +165,36 @@ export default () => {
         key={columns} numColumns={columns} keyExtractor={item => item.id} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.overview}
         columnWrapperStyle={{ gap: 16 }}
         ListHeaderComponent={<>
-          <View style={[styles.shortcuts, { backgroundColor: colors.surface }]}>
-            <Pressable style={[styles.shortcut, { borderBottomColor: colors.separator, borderBottomWidth: StyleSheet.hairlineWidth }]} onPress={() => { setRoute('recent') }} accessibilityRole="button">
-              <Icon name="music_time" size={23} color={colors.accent} /><View style={styles.shortcutText}><Text size={17}>{t('library_recent')}</Text><Text size={13} color={colors.secondary}>{t('library_recent_detail')}</Text></View><Icon name="chevron-right" size={14} color={colors.secondary} />
+          <View style={styles.sectionHeading}>
+            <Pressable style={styles.recentLink} onPress={() => { setRoute('recent') }} accessibilityRole="button" accessibilityLabel={t('library_recent')}>
+              <Text color={colors.text} size={22} style={{ fontWeight: '700' }}>{t('library_recent')}</Text>
+              <Icon name="chevron-right" rawSize={15} color={colors.secondary} />
             </Pressable>
-            <Pressable style={styles.shortcut} onPress={manage} accessibilityRole="button"><Icon name="slider" size={23} color={colors.accent} /><Text style={styles.shortcutText} size={17}>{t('library_manage')}</Text><Icon name="chevron-right" size={14} color={colors.secondary} /></Pressable>
           </View>
-          {recent.length ? <>
-            <View style={styles.sectionHeading}><Text color={colors.text} size={22} style={styles.sectionTitle}>{t('library_recent')}</Text><Pressable onPress={() => { setRoute('recent') }} style={styles.action} accessibilityRole="button"><Text size={15} color={colors.accent}>{t('library_all')}</Text></Pressable></View>
+          {recent.length ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
-              {recent.slice(0, 8).map(entry => <Pressable key={entry.musicInfo.id} style={{ width: 124 }} onPress={async() => playSong(entry.musicInfo)} accessibilityRole="button" accessibilityLabel={`${t('library_play')} ${entry.musicInfo.name}`}>
-                <Artwork songs={[entry.musicInfo]} size={124} />
-                <Text size={15} numberOfLines={1} style={{ marginTop: 8 }}>{entry.musicInfo.name}</Text><Text size={13} color={colors.secondary} numberOfLines={1}>{entry.musicInfo.singer}</Text>
+              {recent.slice(0, 8).map(entry => <Pressable key={entry.musicInfo.id} style={({ pressed }) => ({ width: recentSize, opacity: pressed ? 0.68 : 1 })} onPress={async() => playSong(entry.musicInfo)} accessibilityRole="button" accessibilityLabel={`${t('library_play')} ${entry.musicInfo.name}`}>
+                <Artwork songs={[entry.musicInfo]} size={recentSize} seed={entry.musicInfo.id} />
+                <View style={styles.playBadge}><Icon name="play" rawSize={13} color="#FFFFFF" /></View>
+                <Text size={15} numberOfLines={1} style={{ marginTop: 8, fontWeight: '500' }}>{entry.musicInfo.name}</Text><Text size={13} color={colors.secondary} numberOfLines={1}>{entry.musicInfo.singer}</Text>
               </Pressable>)}
             </ScrollView>
-          </> : null}
-          <View style={styles.sectionHeading}><Text color={colors.text} size={22} style={styles.sectionTitle}>{t('library_playlists')}</Text><Pressable style={styles.action} onPress={create} accessibilityRole="button"><Text size={15} color={colors.accent}>{t('library_new_playlist')}</Text></Pressable></View>
-          <TextInput value={query} onChangeText={setQuery} placeholder={t('library_filter')} accessibilityLabel={t('library_filter')} placeholderTextColor={colors.secondary} style={[styles.filter, { backgroundColor: colors.surface, color: colors.text }]} />
+          ) : <View style={[styles.recentEmpty, { backgroundColor: colors.surface }]}>
+            <Icon name="music_time" size={22} color={colors.accent} />
+            <Text style={{ flex: 1 }} size={15} color={colors.secondary}>{t('library_recent_empty_hint')}</Text>
+          </View>}
+          <View style={[styles.sectionHeading, { marginTop: 16 }]}>
+            <Text color={colors.text} size={22} style={styles.sectionTitle}>{t('library_playlists')}</Text>
+            <Pressable style={styles.action} onPress={manage} accessibilityRole="button"><Text size={15} color={colors.accent}>{t('library_manage')}</Text></Pressable>
+          </View>
+          <View style={[styles.filter, { backgroundColor: colors.surface }]}>
+            <Icon name="search-2" rawSize={17} color={colors.secondary} />
+            <TextInput value={query} onChangeText={setQuery} placeholder={t('library_filter')} accessibilityLabel={t('library_filter')} placeholderTextColor={colors.secondary} style={{ flex: 1, fontSize: 16, color: colors.text, minHeight: 44, paddingHorizontal: 10 }} />
+            {query ? <Pressable accessibilityRole="button" accessibilityLabel={t('library_close')} onPress={() => { setQuery('') }} style={styles.action}><Icon name="close" size={15} color={colors.secondary} /></Pressable> : null}
+          </View>
         </>}
-        renderItem={({ item }) => <Pressable style={styles.card} onPress={() => { openList(item.id) }} accessibilityRole="button" accessibilityLabel={`${item.name}, ${t('library_song_count', { count: songsByList[item.id]?.length ?? 0 })}`}>
-          <Artwork songs={songsByList[item.id] ?? EMPTY_SONGS} size={cardSize} favorite={item.id === LIST_IDS.LOVE} />
+        renderItem={({ item }) => <Pressable style={({ pressed }) => [styles.card, { width: cardSize, opacity: pressed ? 0.7 : 1 }]} onPress={() => { openList(item.id) }} accessibilityRole="button" accessibilityLabel={`${item.name}, ${t('library_song_count', { count: songsByList[item.id]?.length ?? 0 })}`}>
+          <Artwork songs={songsByList[item.id] ?? EMPTY_SONGS} size={cardSize} seed={item.id} favorite={item.id === LIST_IDS.LOVE} />
           <Text color={colors.text} size={17} numberOfLines={1} style={styles.cardTitle}>{item.name}</Text>
           <Text size={13} color={colors.secondary}>{t('library_song_count', { count: songsByList[item.id]?.length ?? 0 })}</Text>
         </Pressable>}
@@ -191,8 +212,8 @@ export default () => {
       /> : <>
         <View style={wide ? { flexDirection: 'row', alignItems: 'center' } : undefined}>
         <View style={[styles.playlistSummary, wide && { flex: 1 }]}>
-          <Artwork songs={songs} size={wide ? 48 : 80} favorite={list?.id === LIST_IDS.LOVE} />
-          <View style={{ flex: 1, paddingLeft: 16 }}><Text color={colors.text} size={22} style={styles.sectionTitle} numberOfLines={2}>{list?.name}</Text><Text size={13} color={colors.secondary}>{t('library_song_count', { count: songs.length })}</Text></View>
+          <Artwork songs={songs} size={wide ? 48 : 72} seed={activeId} favorite={list?.id === LIST_IDS.LOVE} />
+          <View style={{ flex: 1, paddingLeft: 16 }}><Text color={colors.text} size={22} style={{ fontWeight: '700' }} numberOfLines={2}>{list?.name}</Text><Text size={13} color={colors.secondary}>{t('library_song_count', { count: songs.length })}</Text></View>
           {list && 'locationUpdateTime' in list ? <Pressable style={styles.action} onPress={() => { setEditingList(list); setEditorVisible(true) }} accessibilityRole="button" accessibilityLabel={t('library_rename')}><Text size={15} color={colors.accent}>{t('list_rename')}</Text></Pressable> : null}
         </View>
         <View style={[styles.playActions, wide && { width: 260, paddingHorizontal: 12, paddingBottom: 0 }]}>
@@ -208,12 +229,12 @@ export default () => {
     </View>
   if (route !== 'overview' && route !== 'manage') baseRoute.current = route
   if (route === 'manage' && managerOrigin.current === 'overview') baseRoute.current = 'manage'
-  const detail = <StackTransition detailKey={route === 'manage' && managerOrigin.current === 'playlist' ? 'manager' : undefined} detail={renderScreen('manage')}>
+  const detail = <StackTransition onBack={back} detailKey={route === 'manage' && managerOrigin.current === 'playlist' ? 'manager' : undefined} detail={renderScreen('manage')}>
     {renderScreen(baseRoute.current)}
   </StackTransition>
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }} onLayout={onLayout}>
-      <StackTransition detailKey={route === 'overview' ? undefined : 'library-detail'} detail={detail} onVisibleChange={setDetailVisible}>
+      <StackTransition onBack={route === 'manage' && managerOrigin.current === 'playlist' ? undefined : back} detailKey={route === 'overview' ? undefined : 'library-detail'} detail={detail} onVisibleChange={setDetailVisible}>
         {renderScreen('overview')}
       </StackTransition>
       <PlaylistEditor visible={editorVisible} list={editingList} onClose={() => { setEditorVisible(false) }} onCreated={openList} />
@@ -225,18 +246,19 @@ export default () => {
 const styles = StyleSheet.create({
   header: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
   heading: { flexDirection: 'row', alignItems: 'center' },
-  largeTitle: { flex: 1, fontWeight: '700', letterSpacing: 0.3 },
+  largeTitle: { flex: 1, fontWeight: '700', letterSpacing: -0.45 },
   back: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 6, alignSelf: 'flex-start' },
   overview: { paddingHorizontal: 20, paddingBottom: 28 },
-  shortcuts: { borderRadius: 16, paddingHorizontal: 16, marginTop: 8 },
-  shortcut: { minHeight: 64, flexDirection: 'row', alignItems: 'center' },
-  shortcutText: { flex: 1, paddingLeft: 14, paddingVertical: 12 },
-  sectionHeading: { flexDirection: 'row', alignItems: 'center', marginTop: 24, marginBottom: 8 },
+  recentLink: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  recentEmpty: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 16 },
+  playBadge: { position: 'absolute', right: 9, top: 9, backgroundColor: 'rgba(0,0,0,0.48)', width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  arc: { position: 'absolute', backgroundColor: 'rgba(255,255,255,0.13)' },
+  sectionHeading: { flexDirection: 'row', alignItems: 'center', marginTop: 4, marginBottom: 6 },
   sectionTitle: { fontWeight: '700', flex: 1 },
   action: { minWidth: 44, minHeight: 44, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
-  filter: { minHeight: 44, borderRadius: 12, fontSize: 17, paddingHorizontal: 14, marginBottom: 20 },
-  card: { flex: 1, paddingBottom: 24, minWidth: 0 },
-  cardTitle: { marginTop: 10, marginBottom: 3 },
+  filter: { flexDirection: 'row', alignItems: 'center', borderRadius: 13, paddingLeft: 14, marginBottom: 18 },
+  card: { paddingBottom: 20, minWidth: 0 },
+  cardTitle: { marginTop: 9, marginBottom: 3, fontWeight: '600' },
   art: { borderRadius: 12, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, minHeight: 180 },
   emptyTitle: { fontWeight: '600', marginTop: 18, textAlign: 'center' },

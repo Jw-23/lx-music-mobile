@@ -33,11 +33,10 @@ export default () => {
     return false
   }, [active]))
   const detail = active ? <View style={{ flex: 1 }}>
-      <View style={styles.navigation}><Pressable style={styles.back} accessibilityRole="button" onPress={() => { setActive(undefined) }}><Icon name="chevron-left" size={18} color={colors.accent} /><Text size={17} color={colors.accent}>{t('library_settings')}</Text></Pressable><Text size={17} style={{ fontWeight: '600', flex: 1, minWidth: 0, textAlign: 'right' }}>{t(`setting_${active}`)}</Text></View>
-      <Text size={34} accessibilityRole="header" style={styles.title}>{t(`setting_${active}`)}</Text>
-      <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled"><Main activeId={active} /></ScrollView>
+      <View style={styles.navigation}><Pressable style={styles.back} accessibilityRole="button" onPress={() => { setActive(undefined) }}><Icon name="chevron-left" size={18} color={colors.accent} /><Text size={17} color={colors.accent}>{t('library_settings')}</Text></Pressable></View>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }} keyboardShouldPersistTaps="handled"><Main activeId={active} /></ScrollView>
     </View> : null
-  return <StackTransition detailKey={active} detail={detail} onVisibleChange={setDetailVisible}><ScrollView contentContainerStyle={styles.content}>
+  return <StackTransition onBack={() => { setActive(undefined) }} detailKey={active} detail={detail} onVisibleChange={setDetailVisible}><ScrollView contentContainerStyle={styles.content}>
     <Text size={34} accessibilityRole="header" style={[styles.title, { paddingHorizontal: 0 }]}>{t('library_settings')}</Text>
     {groups.map((group, groupIndex) => <View key={groupIndex} style={[styles.group, { backgroundColor: colors.surface }]}>
       {group.map(([id, icon, background], index) => <Pressable key={id} accessibilityRole="button" onPress={() => { global.lx.settingActiveId = id; setActive(id) }} style={({ pressed }) => [styles.row, { backgroundColor: pressed ? colors.secondarySurface : colors.surface }]}>
@@ -54,10 +53,10 @@ export default () => {
 const styles = StyleSheet.create({
   title: { fontWeight: '700', paddingHorizontal: 20, paddingBottom: 20 },
   content: { padding: 20 },
-  group: { borderRadius: 14, overflow: 'hidden', marginBottom: 28 },
+  group: { borderRadius: 18, overflow: 'hidden', marginBottom: 20 },
   row: { minHeight: 56, paddingLeft: 16, flexDirection: 'row', alignItems: 'center', gap: 14 },
   icon: { width: 30, height: 30, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
   label: { flex: 1, minHeight: 56, paddingVertical: 12, paddingRight: 16, flexDirection: 'row', alignItems: 'center', gap: 16 },
-  navigation: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 8 },
+  navigation: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 6 },
   back: { flexShrink: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
 })

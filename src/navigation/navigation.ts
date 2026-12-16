@@ -1,4 +1,5 @@
-import { isTVDevice } from '@/utils/hooks/useTVMode'
+import { isTVDevice as detectedTV } from '@/utils/hooks/useTVMode'
+import settingState from '@/store/setting/state'
 import { TV_COLORS } from '@/theme/tv'
 import { Navigation } from 'react-native-navigation'
 // import { InteractionManager } from 'react-native'
@@ -19,6 +20,8 @@ import { type ListInfoItem } from '@/store/songlist/state'
 
 // const store = getStore()
 // const getTheme = () => getter('common', 'theme')(store.getState())
+
+const isTVWindow = () => detectedTV && settingState.setting['common.layoutOverride'] !== 'mobile'
 
 export async function pushHomeScreen() {
   /*
@@ -55,6 +58,7 @@ export async function pushHomeScreen() {
   */
 
   const theme = themeState.theme
+  const isTVDevice = isTVWindow()
   return Navigation.setRoot({
     root: {
       stack: {
@@ -122,6 +126,7 @@ export function pushPlayDetailScreen(componentId: string, skipAnimation = false)
   */
   requestAnimationFrame(() => {
     const theme = themeState.theme
+    const isTVDevice = isTVWindow()
 
     void Navigation.push(componentId, {
       component: {
@@ -178,21 +183,10 @@ export function pushPlayDetailScreen(componentId: string, skipAnimation = false)
                   },
                 },
               ],
-              // content: {
-              //   translationX: {
-              //     from: windowSizeTools.getSize().width,
-              //     to: 0,
-              //     duration: 300,
-              //   },
-              // },
             },
             pop: {
               content: {
-                translationX: {
-                  from: 0,
-                  to: windowSizeTools.getSize().width,
-                  duration: 300,
-                },
+                translationY: { from: 0, to: windowSizeTools.getSize().height, duration: 260 },
               },
             },
           },
@@ -203,6 +197,7 @@ export function pushPlayDetailScreen(componentId: string, skipAnimation = false)
 }
 export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem) {
   const theme = themeState.theme
+  const isTVDevice = isTVWindow()
 
   requestAnimationFrame(() => {
     void Navigation.push(componentId, {
@@ -340,6 +335,7 @@ export function pushCommentScreen(componentId: string) {
   */
   requestAnimationFrame(() => {
     const theme = themeState.theme
+    const isTVDevice = isTVWindow()
 
     void Navigation.push(componentId, {
       component: {
